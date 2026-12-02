@@ -307,7 +307,7 @@ function setView(v) {
   state.view = v;
   $$('.view').forEach((el) => el.classList.toggle('active', el.id === 'view-' + v));
   $$('.tab').forEach((el) => el.classList.toggle('active', el.dataset.view === v));
-  $('#fab').style.display = v === 'settings' ? 'none' : '';
+  $('#fab').style.display = v === 'settings' || v === 'calc' ? 'none' : '';
   render();
   window.scrollTo(0, 0);
 }
@@ -967,6 +967,104 @@ $('#pinRemove').addEventListener('click', async () => {
   $('#pinForm').reset(); updatePinUI(); toast('ปิดรหัสผ่านแล้ว');
 });
 if (getPin()) setTimeout(() => $('#lockInput').focus(), 100);
+
+/* ---------------- เครื่องคิดเลข ---------------- */
+const CALC_OPS = '+−×÷';
+const calc = { expr: '', justEq: false };
+
+function calcEval(s) {
+  const t = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/[0-9.]/.test(c)) {
+      let j = i;
+      while (j < s.length && /[0-9.]/.test(s[j])) j++;
+      let n = Number(s.slice(i, j));
+      if (!Number.isFinite(n)) return NaN;
+      i = j;
+      while (s[i] === '%') { n /= 100; i++; }
+      t.push(n);
+    } else if (CALC_OPS.includes(c)) { t.push(c); i++; } else return NaN;
+  }
+  const a = [];
+  for (let k = 0; k < t.length; k++) {
+    if (t[k] === '−' && (k === 0 || typeof t[k - 1] === 'string') && typeof t[k + 1] === 'number') { a.push(-t[k + 1]); k++; }
+    else a.push(t[k]);
+  }
+  while (a.length && typeof a[a.length - 1] === 'string') a.pop(); // ตัดเครื่องหมายที่ค้างท้ายสุด
+  if (!a.length) return 0;
+  if (typeof a[0] !== 'number') return NaN;
+  const b = [a[0]];
+  for (let k = 1; k < a.length; k += 2) {
+    const op = a[k], v = a[k + 1];
+    if (typeof v !== 'number') return NaN;
+    if (op === '×') b[b.length - 1] *= v;
+    else if (op === '÷') { if (v === 0) return NaN; b[b.length - 1] /= v; }
+    else b.push(op, v);
+  }
+  let r = b[0];
+  for (let k = 1; k < b.length; k += 2) r += b[k] === '+' ? b[k + 1] : -b[k + 1];
+  return Math.round(r * 1e8) / 1e8;
+}
+
+const fmtCalc = (n) => n.toLocaleString('th-TH', { maximumFractionDigits: 8 });
+
+function calcRender() {
+  $('#calcExpr').textContent = calc.expr || ' ';
+  const r = calcEval(calc.expr);
+  const hasOp = /[+×÷%]/.test(calc.expr) || /.−/.test(calc.expr);
+  let txt;
+  if (!calc.expr) txt = '0';
+  else if (!Number.isFinite(r)) txt = calc.expr.includes('÷') ? 'หารด้วยศูนย์ไม่ได้' : '—';
+  else txt = hasOp ? fmtCalc(r) : (calc.expr.endsWith('.') ? calc.expr : fmtCalc(r));
+  $('#calcRes').textContent = txt;
+}
+
+function calcPress(k) {
+  const last = calc.expr.slice(-1);
+  if (k === 'C') { calc.expr = ''; calc.justEq = false; }
+  else if (k === '⌫') { calc.expr = calc.justEq ? '' : calc.expr.slice(0, -1); calc.justEq = false; }
+  else if (k === '=') {
+    const r = calcEval(calc.expr);
+    if (Number.isFinite(r) && calc.expr) { calc.expr = String(Number(r.toFixed(8))).includes('e') ? r.toFixed(8) : String(Number(r.toFixed(8))); calc.justEq = true; }
+  } else if (CALC_OPS.includes(k)) {
+    if (!calc.expr) { if (k === '−') calc.expr = '−'; }
+    else if (CALC_OPS.includes(last)) { if (calc.expr.length > 1) calc.expr = calc.expr.slice(0, -1) + k; }
+    else calc.expr += k;
+    calc.justEq = false;
+  } else if (k === '%') {
+    if (/[0-9%]$/.test(calc.expr)) calc.expr += '%';
+  } else { // เลข . 00
+    if (calc.justEq) { calc.expr = ''; calc.justEq = false; }
+    if (k === '.') {
+      const seg = calc.expr.split(/[+−×÷]/).pop();
+      if (seg.includes('.') || seg.endsWith('%')) return;
+      if (!seg) calc.expr += '0';
+    } else if (calc.expr.endsWith('%')) return;
+    if (k === '00' && !/[0-9.]$/.test(calc.expr)) k = '0';
+    if (calc.expr.length < 40) calc.expr += k;
+  }
+  calcRender();
+}
+
+$('#calcKeys').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) calcPress(b.dataset.k); });
+$('#calcUse').addEventListener('click', async () => {
+  const r = calcEval(calc.expr);
+  if (!Number.isFinite(r) || r <= 0) { toast('ผลลัพธ์ต้องมากกว่า 0 จึงจะใช้เป็นจำนวนเงินได้'); return; }
+  await openForm(null);
+  $('#amount').value = r.toFixed(2);
+});
+document.addEventListener('keydown', (e) => {
+  if (state.view !== 'calc' || document.documentElement.classList.contains('locked')) return;
+  if ($('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const map = { '*': '×', x: '×', '/': '÷', '-': '−', Enter: '=', '=': '=', Backspace: '⌫', Escape: 'C', c: 'C', C: 'C' };
+  const k = map[e.key] || (/^[0-9.%+]$/.test(e.key) ? e.key : null);
+  if (!k) return;
+  e.preventDefault();
+  calcPress(k);
+});
+calcRender();
 
 /* ---------------- อื่นๆ ---------------- */
 async function requestPersist() {

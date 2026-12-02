@@ -242,6 +242,25 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .img-dialog { border: 0; padding: 10px; border-radius: 14px; max-width: 94vw; max-height: 94vh; background: var(--card); text-align: center; }
 .img-dialog img { max-width: 100%; max-height: 80vh; display: block; margin: 0 auto 10px; }
 
+.calc-screen {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 16px; text-align: right; margin-bottom: 10px; min-height: 96px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.calc-expr { color: var(--muted); font-size: 1.1rem; min-height: 1.5em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.calc-res { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.calc-keys button {
+  border: 1px solid var(--line); background: var(--card); border-radius: 14px;
+  padding: 0; height: 62px; font-size: 1.4rem; font-weight: 500;
+}
+.calc-keys button:active { background: var(--brand-soft); }
+.calc-keys .k-fn { color: var(--muted); }
+.calc-keys .k-op { background: var(--brand-soft); color: var(--brand); font-size: 1.7rem; }
+.calc-keys .k-eq { background: var(--brand); color: #fff; border-color: var(--brand); font-size: 1.7rem; }
+@media (prefers-color-scheme: dark) { .calc-keys .k-eq { color: #062a26; } }
+#view-calc .btn { width: 100%; }
+
 #lock {
   display: none; position: fixed; inset: 0; z-index: 1000; background: var(--bg);
   align-items: center; justify-content: center; padding: 20px;

@@ -163,6 +163,30 @@
         <button class="btn danger" id="btnWipe">ลบข้อมูลทั้งหมด</button>
       </div>
     </section>
+    <!-- เครื่องคิดเลข -->
+    <section id="view-calc" class="view">
+      <div class="calc">
+        <div class="calc-screen">
+          <div id="calcExpr" class="calc-expr"></div>
+          <div id="calcRes" class="calc-res">0</div>
+        </div>
+        <div class="calc-keys" id="calcKeys">
+          <button data-k="C" class="k-fn">C</button>
+          <button data-k="⌫" class="k-fn" aria-label="ลบตัวสุดท้าย">⌫</button>
+          <button data-k="%" class="k-fn">%</button>
+          <button data-k="÷" class="k-op" aria-label="หาร">÷</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button data-k="×" class="k-op" aria-label="คูณ">×</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="−" class="k-op" aria-label="ลบ">−</button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="+" class="k-op" aria-label="บวก">+</button>
+          <button data-k="0">0</button><button data-k="00">00</button><button data-k=".">.</button>
+          <button data-k="=" class="k-eq" aria-label="เท่ากับ">=</button>
+        </div>
+        <button class="btn" id="calcUse">ใช้เป็นจำนวนเงินในรายการใหม่</button>
+      </div>
+    </section>
   </main>
 
   <button class="fab" id="fab" aria-label="เพิ่มรายการ">＋</button>
@@ -171,6 +195,7 @@
     <button class="tab active" data-view="home"><span>🏠</span>รายการ</button>
     <button class="tab" data-view="report"><span>📊</span>สรุป</button>
     <button class="tab" data-view="settings"><span>⚙️</span>ตั้งค่า</button>
+    <button class="tab" data-view="calc"><span>🧮</span>คิดเลข</button>
   </nav>
 
   <!-- ฟอร์มเพิ่ม/แก้ไข -->
