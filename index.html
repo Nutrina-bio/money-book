@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>บันทึกรายรับรายจ่าย</title>
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="บันทึกรายรับรายจ่ายจากสลิปโอนเงินและเงินสด เก็บข้อมูลไว้ในเครื่อง">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="prevMonth" aria-label="เดือนก่อน">‹</button>
+    <h1 id="monthLabel">—</h1>
+    <button class="icon-btn" id="nextMonth" aria-label="เดือนถัดไป">›</button>
+  </header>
+
+  <main>
+    <!-- หน้าแรก -->
+    <section id="view-home" class="view active">
+      <div class="summary">
+        <div class="sum-card income">
+          <span>รายรับ</span>
+          <strong id="sumIncome">0</strong>
+        </div>
+        <div class="sum-card expense">
+          <span>รายจ่าย</span>
+          <strong id="sumExpense">0</strong>
+        </div>
+        <div class="sum-card balance">
+          <span>คงเหลือ</span>
+          <strong id="sumBalance">0</strong>
+        </div>
+      </div>
+      <p class="method-split" id="methodSplit"></p>
+
+      <div class="filters" role="tablist">
+        <button class="chip active" data-filter="all">ทั้งหมด</button>
+        <button class="chip" data-filter="slip">สลิป</button>
+        <button class="chip" data-filter="cash">เงินสด</button>
+        <input type="search" id="searchBox" placeholder="ค้นหา" aria-label="ค้นหารายการ">
+      </div>
+
+      <div id="txList"></div>
+    </section>
+
+    <!-- รายงาน -->
+    <section id="view-report" class="view">
+      <div class="card">
+        <h2>รายจ่ายตามหมวด</h2>
+        <div id="expenseBars" class="bars"></div>
+      </div>
+      <div class="card">
+        <h2>รายรับตามหมวด</h2>
+        <div id="incomeBars" class="bars"></div>
+      </div>
+      <div class="card">
+        <h2>สลิป กับ เงินสด</h2>
+        <table class="mini-table" id="methodTable"></table>
+      </div>
+      <div class="card">
+        <h2>ย้อนหลัง 6 เดือน</h2>
+        <table class="mini-table" id="trendTable"></table>
+      </div>
+    </section>
+
+    <!-- ตั้งค่า -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h2>หมวดรายจ่าย</h2>
+        <div class="cat-edit" id="catExpense"></div>
+        <form class="add-cat" data-type="expense">
+          <input name="name" placeholder="เพิ่มหมวด เช่น ☕ กาแฟ" maxlength="30" required>
+          <button class="btn small">เพิ่ม</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>หมวดรายรับ</h2>
+        <div class="cat-edit" id="catIncome"></div>
+        <form class="add-cat" data-type="income">
+          <input name="name" placeholder="เพิ่มหมวด เช่น 💼 งานเสริม" maxlength="30" required>
+          <button class="btn small">เพิ่ม</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>ซิงก์ไป Google Sheet</h2>
+        <p class="hint">แอพไม่เก็บรูปสลิป เก็บเฉพาะข้อมูลที่อ่านได้ และส่งขึ้นชีตของคุณเอง (ขั้นตอนตั้งค่าอยู่ในไฟล์ README)</p>
+        <label class="field"><span>ลิงก์ Web App (ลงท้าย /exec)</span>
+          <input type="url" id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+        <label class="field"><span>รหัสลับ (ตรงกับที่ตั้งใน Apps Script)</span>
+          <input type="password" id="syncToken" autocomplete="off"></label>
+        <p class="hint" id="syncStatus" style="white-space:pre-line"></p>
+        <div class="btn-col">
+          <button class="btn" id="syncSave">เชื่อมต่อ / บันทึก</button>
+          <button class="btn ghost" id="syncPushAll">ส่งข้อมูลทั้งหมดในเครื่องขึ้นชีต</button>
+          <button class="btn ghost" id="syncPull">ดึงข้อมูลจากชีตมาที่เครื่องนี้</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>สำรองข้อมูล</h2>
+        <p class="hint">ข้อมูลเก็บในเครื่องนี้ ถ้าล้างข้อมูลเบราว์เซอร์หรือลบแอพ จะหายไป (ถ้าเชื่อม Google Sheet ไว้ ดึงกลับจากชีตได้)</p>
+        <p class="hint" id="lastBackup"></p>
+        <div class="btn-col">
+          <button class="btn ghost" id="btnBackup">สำรองเป็นไฟล์ .json</button>
+          <button class="btn ghost" id="btnCsv">ส่งออก CSV เดือนนี้ (เปิดใน Excel)</button>
+          <label class="btn ghost file-btn">กู้คืนจากไฟล์สำรอง
+            <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+          </label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>อื่นๆ</h2>
+        <p class="hint" id="storageInfo"></p>
+        <button class="btn danger" id="btnWipe">ลบข้อมูลทั้งหมด</button>
+      </div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" aria-label="เพิ่มรายการ">＋</button>
+
+  <nav class="tabbar">
+    <button class="tab active" data-view="home"><span>🏠</span>รายการ</button>
+    <button class="tab" data-view="report"><span>📊</span>สรุป</button>
+    <button class="tab" data-view="settings"><span>⚙️</span>ตั้งค่า</button>
+  </nav>
+
+  <!-- ฟอร์มเพิ่ม/แก้ไข -->
+  <dialog id="txDialog">
+    <form id="txForm" method="dialog">
+      <div class="sheet-head">
+        <button type="button" class="icon-btn" id="closeDialog" aria-label="ปิด">✕</button>
+        <h2 id="dialogTitle">เพิ่มรายการ</h2>
+        <button type="submit" class="btn small" id="saveBtn">บันทึก</button>
+      </div>
+
+      <div class="seg" id="typeSeg">
+        <button type="button" data-value="expense" class="active">รายจ่าย</button>
+        <button type="button" data-value="income">รายรับ</button>
+      </div>
+      <div class="seg" id="methodSeg">
+        <button type="button" data-value="slip" class="active">🧾 สลิปโอน</button>
+        <button type="button" data-value="cash">💵 เงินสด</button>
+      </div>
+
+      <div id="slipBox" class="slip-box">
+        <div class="slip-pick" id="slipPick">
+          <label class="btn ghost file-btn">📷 ถ่ายสลิป
+            <input type="file" id="slipCamera" accept="image/*" capture="environment" hidden>
+          </label>
+          <label class="btn ghost file-btn">🖼️ เลือกจากอัลบั้ม
+            <input type="file" id="slipFile" accept="image/*" hidden>
+          </label>
+        </div>
+        <div class="slip-preview" id="slipPreview" hidden>
+          <img id="slipImg" alt="รูปสลิป">
+          <div class="slip-side">
+            <p id="ocrStatus" class="hint"></p>
+            <div class="progress" id="ocrProgress" hidden><div></div></div>
+            <button type="button" class="btn ghost small" id="slipRemove">เปลี่ยนรูป</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="field amount-field">
+        <span>จำนวนเงิน (บาท)</span>
+        <input type="text" inputmode="decimal" id="amount" placeholder="0.00" autocomplete="off" required>
+      </label>
+
+      <div class="field">
+        <span>หมวด</span>
+        <div class="cat-pick" id="catPick"></div>
+      </div>
+
+      <div class="row2">
+        <label class="field"><span>วันที่</span><input type="date" id="date" required></label>
+        <label class="field"><span>เวลา</span><input type="time" id="time"></label>
+      </div>
+
+      <label class="field"><span>บันทึกช่วยจำ</span>
+        <input type="text" id="note" placeholder="เช่น ข้าวมันไก่, โอนให้แม่" maxlength="120">
+      </label>
+
+      <button type="button" class="btn danger ghost" id="deleteBtn" hidden>ลบรายการนี้</button>
+    </form>
+  </dialog>
+
+  <dialog id="imgDialog" class="img-dialog">
+    <img id="bigImg" alt="สลิป">
+    <form method="dialog"><button class="btn">ปิด</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
