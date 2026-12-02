@@ -14,8 +14,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
   <link rel="stylesheet" href="style.css">
+  <script>try { if (localStorage.getItem('money-book-pin')) document.documentElement.classList.add('locked'); } catch (e) {}</script>
 </head>
 <body>
+  <div id="lock" role="dialog" aria-label="ใส่รหัสผ่าน">
+    <div class="lock-box">
+      <div class="lock-icon">🔒</div>
+      <h2>ใส่รหัสผ่าน</h2>
+      <input type="password" id="lockInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="รหัสผ่าน">
+      <p id="lockMsg" class="hint" aria-live="polite"></p>
+      <button class="btn" id="lockBtn">ปลดล็อก</button>
+    </div>
+  </div>
   <header class="topbar">
     <button class="icon-btn" id="prevMonth" aria-label="เดือนก่อน">‹</button>
     <h1 id="monthLabel">—</h1>
@@ -102,6 +112,23 @@
           <button class="btn ghost" id="syncPushAll">ส่งข้อมูลทั้งหมดในเครื่องขึ้นชีต</button>
           <button class="btn ghost" id="syncPull">ดึงข้อมูลจากชีตมาที่เครื่องนี้</button>
         </div>
+      </div>
+      <div class="card">
+        <h2>รหัสผ่านเปิดแอพ</h2>
+        <p class="hint" id="pinState"></p>
+        <form id="pinForm" autocomplete="off">
+          <label class="field" id="pinOldWrap"><span>รหัสปัจจุบัน</span>
+            <input type="password" id="pinOld" inputmode="numeric" pattern="[0-9]*" maxlength="6"></label>
+          <label class="field"><span>รหัสใหม่ (ตัวเลข 4–6 หลัก)</span>
+            <input type="password" id="pinNew" inputmode="numeric" pattern="[0-9]*" maxlength="6"></label>
+          <label class="field"><span>ยืนยันรหัสใหม่</span>
+            <input type="password" id="pinNew2" inputmode="numeric" pattern="[0-9]*" maxlength="6"></label>
+          <div class="btn-col">
+            <button class="btn" type="submit" id="pinSave">ตั้งรหัส</button>
+            <button class="btn danger ghost" type="button" id="pinRemove" hidden>ปิดการใช้รหัส</button>
+          </div>
+        </form>
+        <p class="hint" style="margin-top:10px">เป็นการล็อกหน้าจอแอพ ไม่ได้เข้ารหัสข้อมูล ถ้าลืมรหัส ต้องล้างข้อมูลเว็บไซต์ในเบราว์เซอร์ (ข้อมูลในเครื่องหาย แต่ดึงกลับจากชีตได้)</p>
       </div>
       <div class="card">
         <h2>สำรองข้อมูล</h2>

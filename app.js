@@ -216,6 +216,7 @@ async function renderSettings() {
     $('#syncUrl').value = settings.sync?.url || ''; $('#syncToken').value = settings.sync?.token || '';
   }
   updateSyncStatus();
+  updatePinUI();
   $('#lastBackup').textContent = settings.lastBackup
     ? `สำรองล่าสุด: ${new Date(settings.lastBackup).toLocaleString('th-TH')}`
     : 'ยังไม่เคยสำรองข้อมูล';
@@ -791,6 +792,92 @@ $('#syncPull').addEventListener('click', async () => {
     await reload(); toast(`ดึงจากชีตแล้ว ${n} รายการ`);
   } catch (err) { toast('ดึงไม่สำเร็จ: ' + (err.message || err), 5000); }
 });
+
+/* ---------------- รหัสผ่านเปิดแอพ (ล็อกหน้าจอ) ---------------- */
+const PIN_KEY = 'money-book-pin';
+const LOCK_AFTER_MS = 60 * 1000; // ออกจากแอพเกิน 1 นาที ให้ล็อกใหม่
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const getPin = () => { try { return JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); } catch { return null; } };
+
+async function hashPin(pin, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, key, 256));
+}
+async function makePin(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return { salt: b64(salt), hash: await hashPin(pin, salt), len: pin.length, fails: 0, until: 0 };
+}
+async function checkPin(pin) {
+  const p = getPin();
+  return !!p && (await hashPin(pin, unb64(p.salt))) === p.hash;
+}
+
+function lockNow() {
+  if (!getPin()) return;
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  document.documentElement.classList.add('locked');
+  $('#lockInput').value = ''; $('#lockMsg').textContent = '';
+  setTimeout(() => $('#lockInput').focus(), 50);
+}
+async function tryUnlock() {
+  const p = getPin(); if (!p) return unlock();
+  const wait = p.until - Date.now();
+  if (wait > 0) { $('#lockMsg').textContent = `ลองผิดหลายครั้ง รออีก ${Math.ceil(wait / 1000)} วินาที`; return; }
+  const pin = $('#lockInput').value;
+  if (!pin) return;
+  if (await checkPin(pin)) {
+    p.fails = 0; p.until = 0; localStorage.setItem(PIN_KEY, JSON.stringify(p));
+    unlock();
+  } else {
+    p.fails = (p.fails || 0) + 1;
+    if (p.fails >= 5) { p.until = Date.now() + Math.min(30000 * 2 ** (p.fails - 5), 15 * 60000); }
+    localStorage.setItem(PIN_KEY, JSON.stringify(p));
+    $('#lockInput').value = '';
+    $('#lockMsg').textContent = p.until > Date.now() ? 'ลองผิดเกิน 5 ครั้ง กรุณารอสักครู่' : 'รหัสไม่ถูกต้อง';
+  }
+}
+function unlock() {
+  document.documentElement.classList.remove('locked');
+  $('#lockInput').value = ''; $('#lockMsg').textContent = '';
+}
+$('#lockBtn').addEventListener('click', tryUnlock);
+$('#lockInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+$('#lockInput').addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '');
+  const p = getPin(); if (p && e.target.value.length === p.len) tryUnlock();
+});
+
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) lockNow();
+});
+
+function updatePinUI() {
+  const has = !!getPin();
+  $('#pinState').textContent = has ? '🔒 เปิดใช้รหัสผ่านอยู่ (ล็อกเองเมื่อออกจากแอพเกิน 1 นาที)' : 'ยังไม่ได้ตั้งรหัสผ่าน ใครหยิบมือถือไปเปิดแอพก็เห็นรายการได้';
+  $('#pinOldWrap').hidden = !has;
+  $('#pinRemove').hidden = !has;
+  $('#pinSave').textContent = has ? 'เปลี่ยนรหัส' : 'ตั้งรหัส';
+}
+$('#pinForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const has = !!getPin();
+  const n1 = $('#pinNew').value, n2 = $('#pinNew2').value;
+  if (has && !(await checkPin($('#pinOld').value))) { toast('รหัสปัจจุบันไม่ถูกต้อง'); return; }
+  if (!/^\d{4,6}$/.test(n1)) { toast('รหัสต้องเป็นตัวเลข 4–6 หลัก'); return; }
+  if (n1 !== n2) { toast('รหัสใหม่สองช่องไม่ตรงกัน'); return; }
+  localStorage.setItem(PIN_KEY, JSON.stringify(await makePin(n1)));
+  e.target.reset(); updatePinUI(); toast('ตั้งรหัสผ่านแล้ว');
+});
+$('#pinRemove').addEventListener('click', async () => {
+  if (!(await checkPin($('#pinOld').value))) { toast('ใส่รหัสปัจจุบันในช่องแรกก่อน'); return; }
+  if (!confirm('ปิดการใช้รหัสผ่าน?')) return;
+  localStorage.removeItem(PIN_KEY);
+  $('#pinForm').reset(); updatePinUI(); toast('ปิดรหัสผ่านแล้ว');
+});
+if (getPin()) setTimeout(() => $('#lockInput').focus(), 100);
 
 /* ---------------- อื่นๆ ---------------- */
 async function requestPersist() {
