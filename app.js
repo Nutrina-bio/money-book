@@ -24,8 +24,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-    return { cats: s.cats || structuredClone(DEFAULT_CATS), lastBackup: s.lastBackup || null, sync: s.sync };
-  } catch { return { cats: structuredClone(DEFAULT_CATS), lastBackup: null }; }
+    return { cats: s.cats || structuredClone(DEFAULT_CATS), lastBackup: s.lastBackup || null, sync: s.sync, accounts: s.accounts || [], lastAccount: s.lastAccount || null };
+  } catch { return { cats: structuredClone(DEFAULT_CATS), lastBackup: null, accounts: [], lastAccount: null }; }
 }
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 let settings = loadSettings();
@@ -134,9 +134,80 @@ function render() {
     ? `จ่ายด้วยสลิป ${fmtShort(tt.slipOut)} · เงินสด ${fmtShort(tt.cashOut)} บาท  |  ${list.length} รายการ`
     : '';
 
+  renderAccSummary();
   if (state.view === 'home') renderList(list);
   if (state.view === 'report') renderReport(list, tt);
   if (state.view === 'settings') renderSettings();
+}
+
+/* ---------------- บัญชีธนาคาร ---------------- */
+const accBalance = (a) => Math.round(state.all.reduce(
+  (s, t) => (t.accountId === a.id && t.date >= a.since ? s + (t.type === 'income' ? t.amount : -t.amount) : s), a.opening) * 100) / 100;
+const signed = (n) => (n < 0 ? '−' : '') + fmtMoney(Math.abs(n));
+
+function renderAccSummary() {
+  const box = $('#accSummary');
+  const accs = settings.accounts;
+  box.hidden = !accs.length;
+  if (!accs.length) return;
+  const bals = accs.map((a) => [a, accBalance(a)]);
+  $('#accTotal').textContent = signed(bals.reduce((s, [, b]) => s + b, 0));
+  $('#accChips').innerHTML = bals.map(([a, b]) => `<span>${escapeHTML(a.name)} ${signed(b)}</span>`).join('');
+}
+
+function renderAccSettings() {
+  const accs = settings.accounts;
+  $('#accList').innerHTML = accs.length ? accs.map((a) => `
+    <div class="acc-row">
+      <div class="mid"><b>${escapeHTML(a.name)}</b><div class="sub">ตั้งต้น ${fmtMoney(a.opening)} ณ ${a.since}</div></div>
+      <strong>${signed(accBalance(a))}</strong>
+      <button class="chip" data-act="adjust" data-id="${a.id}">ปรับยอด</button>
+      <button class="chip" data-act="del" data-id="${a.id}" aria-label="ลบบัญชี ${escapeHTML(a.name)}">×</button>
+    </div>`).join('') : '<p class="hint">ยังไม่มีบัญชี</p>';
+}
+
+function saveAccounts() {
+  saveSettings();
+  queue({ op: 'accounts', id: '__accounts__', accounts: settings.accounts });
+  render();
+}
+
+$('#accForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = e.target.name.value.trim();
+  const opening = parseAmount(e.target.opening.value);
+  if (!name || !Number.isFinite(opening)) { toast('กรุณาใส่ชื่อและยอดเงิน'); return; }
+  if (settings.accounts.some((a) => a.name === name)) { toast('มีบัญชีชื่อนี้แล้ว'); return; }
+  settings.accounts.push({ id: uid(), name, opening, since: toISODate(new Date()) });
+  e.target.reset(); saveAccounts(); toast('เพิ่มบัญชีแล้ว');
+});
+
+$('#accList').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = settings.accounts.find((x) => x.id === b.dataset.id); if (!a) return;
+  if (b.dataset.act === 'del') {
+    if (!confirm(`ลบบัญชี "${a.name}"? (รายการเดิมยังอยู่ แต่จะไม่นับยอดบัญชีนี้)`)) return;
+    settings.accounts = settings.accounts.filter((x) => x !== a);
+    if (settings.lastAccount === a.id) settings.lastAccount = null;
+    saveAccounts();
+  } else {
+    const v = prompt(`ยอดเงินจริงในบัญชี "${a.name}" ตอนนี้ (ตามแอพธนาคาร)`, String(accBalance(a)));
+    if (v === null) return;
+    const actual = parseAmount(v);
+    if (!Number.isFinite(actual)) { toast('ตัวเลขไม่ถูกต้อง'); return; }
+    a.opening = Math.round((a.opening + actual - accBalance(a)) * 100) / 100;
+    saveAccounts(); toast('ปรับยอดแล้ว');
+  }
+});
+
+function fillAccountSelect(selected) {
+  const sel = $('#account');
+  sel.innerHTML = '<option value="">ไม่ระบุบัญชี</option>' +
+    settings.accounts.map((a) => `<option value="${a.id}">${escapeHTML(a.name)}</option>`).join('');
+  sel.value = settings.accounts.some((a) => a.id === selected) ? selected : '';
+}
+function updateAccField() {
+  $('#accField').hidden = form.method !== 'slip' || !settings.accounts.length;
 }
 
 function renderList(list) {
@@ -163,7 +234,7 @@ function renderList(list) {
         <span class="emoji">${catEmoji(t.category)}</span>
         <span class="mid">
           <div class="title">${escapeHTML(t.note || catName(t.category))}</div>
-          <div class="sub"><span class="badge">${t.method === 'slip' ? '🧾 สลิป' : '💵 เงินสด'}</span>${escapeHTML(catName(t.category))}${t.time ? ' · ' + t.time : ''}</div>
+          <div class="sub"><span class="badge">${t.method === 'slip' ? '🧾 สลิป' : '💵 เงินสด'}</span>${escapeHTML(catName(t.category))}${t.accountId ? ' · 🏦' + escapeHTML(settings.accounts.find((a) => a.id === t.accountId)?.name || '') : ''}${t.time ? ' · ' + t.time : ''}</div>
         </span>
         <span class="amt ${t.type}">${t.type === 'income' ? '+' : '−'}${fmtMoney(t.amount)}</span>
       </button>`;
@@ -217,6 +288,7 @@ async function renderSettings() {
   }
   updateSyncStatus();
   updatePinUI();
+  renderAccSettings();
   $('#lastBackup').textContent = settings.lastBackup
     ? `สำรองล่าสุด: ${new Date(settings.lastBackup).toLocaleString('th-TH')}`
     : 'ยังไม่เคยสำรองข้อมูล';
@@ -303,6 +375,8 @@ async function openForm(tx) {
   setSeg('typeSeg', form.type);
   setSeg('methodSeg', form.method);
   renderCatPick();
+  fillAccountSelect(tx ? tx.accountId : settings.lastAccount);
+  updateAccField();
   updateSlipUI();
   dlg.showModal();
 }
@@ -324,7 +398,7 @@ $('#typeSeg').addEventListener('click', (e) => {
 });
 $('#methodSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  form.method = b.dataset.value; setSeg('methodSeg', form.method); updateSlipUI();
+  form.method = b.dataset.value; setSeg('methodSeg', form.method); updateSlipUI(); updateAccField();
 });
 $('#catPick').addEventListener('click', (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -375,10 +449,12 @@ $('#txForm').addEventListener('submit', async (e) => {
     time: $('#time').value || '',
     note: $('#note').value.trim(),
     slipRef: form.method === 'slip' ? (form.slipRef || null) : null,
+    accountId: form.method === 'slip' && settings.accounts.length ? ($('#account').value || null) : null,
     createdAt: old?.createdAt || Date.now(),
     updatedAt: Date.now(),
   };
   await dbPut('tx', tx);
+  if (tx.accountId) { settings.lastAccount = tx.accountId; saveSettings(); }
   queue({ op: 'upsert', tx });
   dlg.close();
   const [y, m] = date.split('-').map(Number);
@@ -645,7 +721,7 @@ async function shareOrDownload(blob, filename) {
 async function backup() {
   toast('กำลังเตรียมไฟล์…');
   const tx = await dbAll('tx');
-  const payload = { app: 'money-book', version: 2, exportedAt: new Date().toISOString(), settings: { cats: settings.cats }, tx };
+  const payload = { app: 'money-book', version: 2, exportedAt: new Date().toISOString(), settings: { cats: settings.cats, accounts: settings.accounts }, tx };
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const ok = await shareOrDownload(blob, `สำรองรายรับรายจ่าย-${toISODate(new Date())}.json`);
   if (ok) { settings.lastBackup = Date.now(); saveSettings(); renderSettings(); }
@@ -661,7 +737,11 @@ $('#restoreFile').addEventListener('change', async (e) => {
   const replace = confirm(`ไฟล์นี้มี ${data.tx.length} รายการ\n\nกด "ตกลง" = แทนที่ข้อมูลเดิมทั้งหมด\nกด "ยกเลิก" = รวมกับข้อมูลเดิม (รายการเดียวกันจะไม่ซ้ำ)`);
   if (replace) await dbClear('tx');
   for (const t of data.tx) { delete t.imageId; await dbPut('tx', t); }
-  if (data.settings?.cats) { settings.cats = data.settings.cats; saveSettings(); }
+  if (data.settings?.cats) { settings.cats = data.settings.cats; }
+  if (Array.isArray(data.settings?.accounts)) {
+    for (const a of data.settings.accounts) if (!settings.accounts.some((x) => x.id === a.id)) settings.accounts.push(a);
+  }
+  saveSettings();
   await reload();
   toast(`กู้คืนแล้ว ${data.tx.length} รายการ`);
 });
@@ -721,7 +801,7 @@ async function flush() {
     for (;;) {
       const batch = getOutbox().slice(0, 40);
       if (!batch.length) break;
-      await callSheet({ action: 'batch', ops: batch });
+      await callSheet({ action: 'batch', ops: batch.map((b) => (b.op === 'upsert' ? { ...b, tx: toRow(b.tx) } : b)) });
       const sent = new Set(batch.map((b) => b.k));
       setOutbox(getOutbox().filter((x) => !sent.has(x.k)));
     }
@@ -746,10 +826,12 @@ const toRow = (t) => ({
   id: t.id, date: t.date, time: t.time || '', type: t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
   method: t.method === 'slip' ? 'สลิป' : 'เงินสด', category: t.category, amount: t.amount,
   note: t.note || '', updatedAt: t.updatedAt || Date.now(),
+  account: settings.accounts.find((a) => a.id === t.accountId)?.name || '',
 });
 const fromRow = (r) => ({
-  id: String(r.id), date: String(r.date), time: String(r.time || ''), type: r.type === 'รายรับ' ? 'income' : 'expense',
-  method: r.method === 'สลิป' ? 'slip' : 'cash', category: String(r.category), amount: Number(r.amount),
+  accountId: settings.accounts.find((a) => a.name === String(r.account || ''))?.id || null,
+  id: String(r.id), date: String(r.date), time: String(r.time || ''), type: r.type === 'รายรับ' || r.type === 'income' ? 'income' : 'expense',
+  method: r.method === 'สลิป' || r.method === 'slip' ? 'slip' : 'cash', category: String(r.category), amount: Number(r.amount),
   note: String(r.note || ''), slipRef: null, createdAt: Number(r.updatedAt) || Date.now(), updatedAt: Number(r.updatedAt) || Date.now(),
 });
 
@@ -773,6 +855,7 @@ $('#syncPushAll').addEventListener('click', async () => {
   if (!syncOn()) { toast('ยังไม่ได้เชื่อมต่อ'); return; }
   const ob = getOutbox(); const have = new Set(ob.map((x) => x.tx?.id || x.id));
   for (const t of await dbAll('tx')) if (!have.has(t.id)) ob.push({ op: 'upsert', tx: t, k: uid() });
+  if (settings.accounts.length && !have.has('__accounts__')) ob.push({ op: 'accounts', id: '__accounts__', accounts: settings.accounts, k: uid() });
   setOutbox(ob); toast('กำลังส่ง…'); await flush();
   toast(getOutbox().length ? 'ส่งไม่ครบ ลองใหม่ภายหลัง' : 'ส่งครบแล้ว');
 });
@@ -781,8 +864,14 @@ $('#syncPull').addEventListener('click', async () => {
   if (!syncOn()) { toast('ยังไม่ได้เชื่อมต่อ'); return; }
   try {
     await flush();
-    const { rows } = await callSheet({ action: 'list' });
+    const { rows, accounts } = await callSheet({ action: 'list' });
     let n = 0;
+    for (const a of accounts || []) {
+      if (a.id && a.name && !settings.accounts.some((x) => x.id === a.id || x.name === a.name)) {
+        settings.accounts.push({ id: String(a.id), name: String(a.name), opening: Number(a.opening) || 0, since: String(a.since) });
+      }
+    }
+    saveSettings();
     for (const r of rows) {
       const t = fromRow(r);
       if (!t.id || !(t.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) continue;

@@ -217,6 +217,22 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   background: var(--card);
 }
 .field input:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+.field select {
+  width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text);
+}
+.acc-sum { padding: 12px 14px; margin: 10px 0 0; }
+.acc-total { display: flex; justify-content: space-between; align-items: baseline; }
+.acc-total strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.acc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.acc-chips span { font-size: .8rem; background: var(--brand-soft); color: var(--text); padding: 3px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.acc-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.acc-row .mid { flex: 1; min-width: 0; }
+.acc-row .sub { font-size: .75rem; color: var(--muted); }
+.acc-row strong { font-variant-numeric: tabular-nums; }
+.acc-row .chip { padding: 4px 10px; font-size: .8rem; }
+.acc-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 10px; }
+.acc-form input { min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
 .amount-field input { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cat-pick { display: flex; flex-wrap: wrap; gap: 6px; }

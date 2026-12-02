@@ -51,6 +51,11 @@
       </div>
       <p class="method-split" id="methodSplit"></p>
 
+      <div class="card acc-sum" id="accSummary" hidden>
+        <div class="acc-total"><span>🏦 เงินในบัญชีรวม</span><strong id="accTotal">0</strong></div>
+        <div id="accChips" class="acc-chips"></div>
+      </div>
+
       <div class="filters" role="tablist">
         <button class="chip active" data-filter="all">ทั้งหมด</button>
         <button class="chip" data-filter="slip">สลิป</button>
@@ -96,6 +101,16 @@
         <div class="cat-edit" id="catIncome"></div>
         <form class="add-cat" data-type="income">
           <input name="name" placeholder="เพิ่มหมวด เช่น 💼 งานเสริม" maxlength="30" required>
+          <button class="btn small">เพิ่ม</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>เงินในบัญชีธนาคาร</h2>
+        <p class="hint">ใส่ยอดเงินในบัญชีตอนนี้เป็นยอดตั้งต้น หลังจากนั้นรายการแบบ "สลิปโอน" ที่เลือกบัญชีไว้ จะเพิ่ม/ลดยอดให้เอง (เงินสดไม่นับ) ถ้ายอดไม่ตรงกับแอพธนาคาร กด "ปรับยอด"</p>
+        <div id="accList"></div>
+        <form id="accForm" class="acc-form" autocomplete="off">
+          <input name="name" placeholder="ชื่อบัญชี เช่น กสิกร" maxlength="24" required>
+          <input name="opening" inputmode="decimal" placeholder="ยอดตอนนี้" required>
           <button class="btn small">เพิ่ม</button>
         </form>
       </div>
@@ -175,6 +190,10 @@
         <button type="button" data-value="slip" class="active">🧾 สลิปโอน</button>
         <button type="button" data-value="cash">💵 เงินสด</button>
       </div>
+
+      <label class="field" id="accField"><span>ตัดจาก / เข้าบัญชี</span>
+        <select id="account"></select>
+      </label>
 
       <div id="slipBox" class="slip-box">
         <div class="slip-pick" id="slipPick">
